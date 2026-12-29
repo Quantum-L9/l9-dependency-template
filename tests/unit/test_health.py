@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import NoReturn
 
 import pytest
 
@@ -42,7 +43,7 @@ def test_health_check_version_present() -> None:
 
 def test_health_result_is_immutable() -> None:
     with pytest.raises(AttributeError):
-        health_check().status = "hacked"  # type: ignore[misc]
+        health_check().status = "hacked"
 
 
 def test_health_check_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -51,7 +52,7 @@ def test_health_check_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
 
     get_template_config.cache_clear()
 
-    def broken():
+    def broken() -> NoReturn:
         msg = "simulated failure"
         raise RuntimeError(msg)
 

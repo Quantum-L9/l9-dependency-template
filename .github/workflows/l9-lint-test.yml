@@ -72,6 +72,10 @@ jobs:
         run: ruff check . --output-format=github
       - name: ruff format --check
         run: ruff format --check .
+      # Strict mypy needs the real types of the dependencies. After ruff: the
+      # editable install rewrites src/constellation_template/_version.py.
+      - name: Install the project for its types
+        run: pip install -e ".[dev]"
       - name: mypy
         run: |
           mypy "${SOURCE_DIR}" \

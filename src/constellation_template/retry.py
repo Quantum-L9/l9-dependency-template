@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 
@@ -37,10 +37,15 @@ def with_retry(
     No-op (single attempt, immediate reraise) when tenacity is not installed.
     """
     if _TENACITY_AVAILABLE:
-        return retry(
-            stop=stop_after_attempt(max_attempts),
-            wait=wait_exponential(min=wait_min, max=wait_max),
-            reraise=reraise,
+        # tenacity types the wrapped function as its own protocol; at run time
+        # it keeps the signature, which is what this factory promises.
+        return cast(
+            "Callable[[_F], _F]",
+            retry(
+                stop=stop_after_attempt(max_attempts),
+                wait=wait_exponential(min=wait_min, max=wait_max),
+                reraise=reraise,
+            ),
         )
 
     def no_op_decorator(fn: _F) -> _F:
