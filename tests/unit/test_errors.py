@@ -57,7 +57,7 @@ def test_custom_code_string() -> None:
 
 
 def test_context_stored() -> None:
-    ctx = {"env": "prod"}
+    ctx: dict[str, object] = {"env": "prod"}
     assert TemplateError("t", context=ctx).context == ctx
 
 

@@ -28,7 +28,7 @@ def test_kill_switch_true_variants(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_config_is_frozen() -> None:
     with pytest.raises((AttributeError, TypeError, ValidationError)):
-        TemplateConfig().enabled = False  # type: ignore[misc]
+        TemplateConfig().enabled = False
 
 
 def test_config_rejects_extra_fields() -> None:

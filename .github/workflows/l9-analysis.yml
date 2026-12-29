@@ -86,11 +86,15 @@ jobs:
           set -euo pipefail
           echo "artifact-name=l9-semgrep-${MATRIX_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
-      - name: Run semgrep (produce raw report)
+      - id: semgrep
+        name: Run semgrep (produce raw report)
         if: steps.gov.outputs.enabled == 'true'
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip semgrep
+          # invoke-sdk requires the version that produced the report.
+          version="$(python -c 'import importlib.metadata as m; print(m.version("semgrep"))')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
           mkdir -p "artifacts/raw/semgrep/${L9_MATRIX_ID}"
           # ── PER-LANGUAGE RULESETS ──────────────────────────────────────────
           # Python repo:   --config p/python
@@ -122,6 +126,7 @@ jobs:
           output: .l9/runtime/${{ env.L9_MATRIX_ID }}/finding-bundle.json
           root: .
           snapshot-id: ${{ github.sha }}
+          provider-version: ${{ steps.semgrep.outputs.version }}
           revision: ${{ github.sha }}
           strict: ${{ steps.gov.outputs.strict }}
           required: ${{ steps.gov.outputs.required-provider }}
@@ -133,6 +138,26 @@ jobs:
         with:
           executable: ${{ steps.sdk.outputs.executable }}
           bundle: .l9/runtime/${{ env.L9_MATRIX_ID }}/finding-bundle.json
+
+      # The SDK decides the gate and the artifact index requires its result.
+      # Exits 0, 1 and 6 are verdicts (pass, fail, incomplete), as in Core's
+      # analyze-semgrep.yml; the verdict is enforced after the upload.
+      - id: gate
+        name: Evaluate gate
+        if: steps.gov.outputs.enabled == 'true'
+        env:
+          EXECUTABLE: ${{ steps.sdk.outputs.executable }}
+          STRICT: ${{ steps.gov.outputs.strict }}
+        run: |
+          set -euo pipefail
+          work=".l9/runtime/${L9_MATRIX_ID}"
+          strict=--no-strict-unresolved
+          if [ "${STRICT}" = "true" ]; then strict=--strict-unresolved; fi
+          code=0
+          "${EXECUTABLE}" gate evaluate --bundle "${work}/finding-bundle.json" \
+            --output "${work}/gate-result.json" "${strict}" || code=$?
+          case "${code}" in 0|1|6) ;; *) exit "${code}" ;; esac
+          echo "exit-code=${code}" >> "$GITHUB_OUTPUT"
 
       - name: Project agent-review payload
         if: steps.gov.outputs.enabled == 'true'
@@ -156,17 +181,25 @@ jobs:
           agent-payload: .l9/runtime/${{ env.L9_MATRIX_ID }}/agent-review-payload.json
           destination-root: artifacts
 
+      - name: Stage gate result
+        if: steps.gov.outputs.enabled == 'true'
+        run: cp ".l9/runtime/${L9_MATRIX_ID}/gate-result.json" "artifacts/l9/${L9_MATRIX_ID}/gate-result.json"
+
       - name: Build artifact manifest
         if: steps.gov.outputs.enabled == 'true'
         uses: Quantum-L9/l9-ci-core/.github/actions/build-artifact-manifest@f88116503430aa18992b70d8d31063e34ff97ef1
         with:
           provider: semgrep
           matrix-id: ${{ env.L9_MATRIX_ID }}
+          artifact-name: ${{ steps.names.outputs.artifact-name }}
+          repository: ${{ github.repository }}
+          repository-revision: ${{ github.sha }}
           sdk-revision: ${{ steps.sdk.outputs.sdk-revision }}
           bundle: ${{ steps.route.outputs.bundle }}
           agent-payload: ${{ steps.route.outputs.agent-payload }}
           raw-directory: ${{ steps.route.outputs.raw-directory }}
-          output: artifacts/metadata/${{ env.L9_MATRIX_ID }}/artifact-manifest.json
+          routing-record: ${{ steps.route.outputs.routing-record }}
+          output: artifacts/metadata/${{ env.L9_MATRIX_ID }}/artifact-index.json
 
       - name: Upload analysis artifact set
         if: steps.gov.outputs.enabled == 'true'
@@ -179,6 +212,15 @@ jobs:
             artifacts/metadata/${{ env.L9_MATRIX_ID }}/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Enforce gate verdict (blocking mode)
+        if: steps.gov.outputs.enabled == 'true'
+        env:
+          CODE: ${{ steps.gate.outputs.exit-code }}
+          MODE: ${{ steps.gov.outputs.mode }}
+        run: |
+          echo "SDK gate exit ${CODE}; mode ${MODE}"
+          if [ "${MODE}" = "blocking" ]; then exit "${CODE}"; fi
 
   publish:
     name: Publish analysis (Core)

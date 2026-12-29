@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Writes README.meta.yaml into cwd (should be DEST repo root)."""
+
 import os
 from pathlib import Path
+
 import yaml
 
 PLAY_DIR = Path(os.environ.get("PLAY_DIR", Path.cwd()))
