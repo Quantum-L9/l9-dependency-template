@@ -86,11 +86,15 @@ jobs:
           set -euo pipefail
           echo "artifact-name=l9-semgrep-${MATRIX_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
-      - name: Run semgrep (produce raw report)
+      - id: semgrep
+        name: Run semgrep (produce raw report)
         if: steps.gov.outputs.enabled == 'true'
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip semgrep
+          # invoke-sdk requires the version that produced the report.
+          version="$(python -c 'import importlib.metadata as m; print(m.version("semgrep"))')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
           mkdir -p "artifacts/raw/semgrep/${L9_MATRIX_ID}"
           # ── PER-LANGUAGE RULESETS ──────────────────────────────────────────
           # Python repo:   --config p/python
@@ -122,6 +126,7 @@ jobs:
           output: .l9/runtime/${{ env.L9_MATRIX_ID }}/finding-bundle.json
           root: .
           snapshot-id: ${{ github.sha }}
+          provider-version: ${{ steps.semgrep.outputs.version }}
           revision: ${{ github.sha }}
           strict: ${{ steps.gov.outputs.strict }}
           required: ${{ steps.gov.outputs.required-provider }}

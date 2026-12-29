@@ -66,6 +66,9 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip
           if [ -f requirements-ci.txt ]; then pip install -r requirements-ci.txt; fi
+          # Strict mypy needs the real types of the dependencies; ruff and mypy
+          # come from the same dev extra ci.yml installs.
+          pip install -e ".[dev]"
           command -v ruff >/dev/null 2>&1 || pip install ruff
           command -v mypy >/dev/null 2>&1 || pip install mypy
       - name: ruff check

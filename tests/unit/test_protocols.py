@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from constellation_template.health import health_check
+from constellation_template.health import HealthResult, health_check
 from constellation_template.protocols import Configurable, HealthCheckable
 
 
 class _MockHC:
-    def check_health(self):
+    def check_health(self) -> HealthResult:
         return health_check()
 
 

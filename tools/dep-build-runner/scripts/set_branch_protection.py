@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Sets branch protection on main requiring the CI validate check."""
-import os, subprocess, json, sys
+
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
+
 import yaml
 
 PLAY_DIR = Path(os.environ.get("PLAY_DIR", Path.cwd()))
@@ -21,11 +26,19 @@ payload = {
     "restrictions": None,
 }
 
-r = subprocess.run(
-    ["gh", "api", f"repos/{repo}/branches/main/protection",
-     "--method", "PUT", "--input", "-"],
+r = subprocess.run(  # noqa: S603 -- fixed argv, no shell
+    [  # noqa: S607 -- gh comes from PATH
+        "gh",
+        "api",
+        f"repos/{repo}/branches/main/protection",
+        "--method",
+        "PUT",
+        "--input",
+        "-",
+    ],
     input=json.dumps(payload).encode(),
     capture_output=True,
+    check=False,
 )
 if r.returncode != 0:
     print(f"branch protection warning: {r.stderr.decode()}", file=sys.stderr)
